@@ -27,7 +27,7 @@
                  3 Cluster detection (who is sick, where, how many)
                  4 Data storage (Firebase Firestore database)
                  5 Survey form
-                 6 Dashboard rendering (6b: research export)
+                 6 Dashboard rendering (6b: research export, 6c: guidance)
                  7 Startup
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -294,6 +294,22 @@ a.news-title:hover { text-decoration-color: currentColor; }
   .rx-note { background: var(--surface-2); border-radius: 8px; padding: 10px 12px; font-size: 0.86rem; }
   .rx-preview td, .rx-preview th { white-space: nowrap; max-width: 28ch; overflow: hidden; text-overflow: ellipsis; }
 
+  /* Guidance tab */
+  .gd-roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+  .gd-role { position: relative; display: block; }
+  .gd-role input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .gd-role span { display: grid; gap: 2px; padding: 10px 12px; min-height: 64px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  .gd-role small { color: var(--ink-2); font-size: 0.82rem; }
+  .gd-role input:checked + span { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+  .gd-role input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .gd-group { display: grid; gap: 6px; }
+  .gd-group h4 { margin: 0; font: 600 0.74rem var(--f-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
+  .gd-list { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+  .gd-src { display: block; font-size: 0.8rem; color: var(--ink-2); }
+  .gd-src a { color: var(--accent); }
+  .gd-urgent { border-left: 4px solid var(--alert); background: var(--alert-bg); border-radius: 10px; padding: 12px 14px; }
+  .gd-audit td, .gd-audit th { vertical-align: top; }
+
   @media (prefers-reduced-motion: no-preference) {
     .alert, .result { animation: rise .3s ease-out; }
     @keyframes rise { from { transform: translateY(4px); } to { transform: none; } }
@@ -404,6 +420,7 @@ a.news-title:hover { text-decoration-color: currentColor; }
       <!-- Sub-tabs: one view per data source. Badges show where something needs attention. -->
       <nav class="subtabs" role="tablist" aria-label="Dashboard views">
         <button role="tab" data-sub="overview" aria-selected="true">Overview</button>
+        <button role="tab" data-sub="guidance" aria-selected="false">Guidance</button>
         <button role="tab" data-sub="symptoms" aria-selected="false">Symptoms <span class="badge" id="badge-symptoms" hidden></span></button>
         <button role="tab" data-sub="wastewater" aria-selected="false">Wastewater <span class="badge" id="badge-wastewater" hidden></span></button>
         <button role="tab" data-sub="genomics" aria-selected="false">Genomics <span class="badge" id="badge-genomics" hidden></span></button>
@@ -554,6 +571,26 @@ a.news-title:hover { text-decoration-color: currentColor; }
         </div>
       </div>
 
+      <!-- ============ GUIDANCE ============ -->
+      <div class="subpanel" data-subpanel="guidance" hidden>
+        <div class="panel">
+          <div class="panel-head">
+            <h3>What should I do?</h3>
+            <span class="eyebrow">Advice for your role and location</span>
+          </div>
+          <p class="muted">Tell us who you are and where you are. We match the signals on this dashboard (symptom reports, wastewater, social posts and news) to your situation and show advice drawn from public health guidance. Your choices stay on this device.</p>
+          <fieldset>
+            <legend>I am…</legend>
+            <div class="gd-roles" id="gdRoles"></div>
+          </fieldset>
+          <div class="grid2">
+            <label class="field">My campus <select id="gdCampus"></select></label>
+            <label class="field" id="gdResWrap" hidden>My residence hall <select id="gdRes"></select></label>
+          </div>
+        </div>
+        <div id="gdOut" style="display:grid;gap:14px"></div>
+      </div>
+
       <!-- ============ RESEARCH EXPORT ============ -->
       <div class="subpanel" data-subpanel="research" hidden>
         <div class="panel">
@@ -644,6 +681,7 @@ a.news-title:hover { text-decoration-color: currentColor; }
           <li><b>Cross-check with wastewater.</b> Sewage samples measure virus and bacteria genes shed by everyone on a sewer line, including people who never report. For each site and target, the geometric mean (an average on a log scale) of the last 7 days is compared with the 28 days before. 2× baseline is <b>elevated</b> and 4× is <b>high</b>; a first detection after only non-detects is elevated. Values are divided by PMMoV, a virus every person sheds, when every sample in the series has it. The map shows each sampling site colored by its strongest signal. A wastewater signal that matches a symptom cluster (same syndrome, same place) is marked <b>+ wastewater</b>. One with no matching cluster is a possible early warning.</li>
           <li><b>Measure lead time.</b> The wastewater rise date is the first sample in the last 21 days at 2× baseline or more. Lead time is the number of days from that date to the first symptom onset in the matching cluster; positive means wastewater saw it first.</li>
           <li><b>Track SARS-CoV-2 lineages.</b> Sequencing results (lineage shares from a tool like Freyja) are shown as a stacked bar per sample. Diversity is the Shannon index, H = −Σ p ln p, shown as e<sup>H</sup>, the effective number of lineages.</li>
+          <li><b>Advise each type of user.</b> The Guidance tab asks who you are and where you are, rates nearby signals as watch or alert, and shows steps for your role from a written playbook of public health guidance. It is not live AI advice, and entries that need review are marked draft.</li>
           <li><b>Export for research.</b> The Research tab filters every source by syndrome, place and date and downloads the matching rows as CSV, with a data dictionary and a record of the filters. Wastewater targets follow their linked syndromes; posts and stories follow the place their text names.</li>
         </ol>
       </div>
@@ -1753,9 +1791,11 @@ function renderDashboard() {
   renderLeadTimes(wwSignals, clusters);
   renderGenomics();
   renderMediaPanel(mediaWindow(socialAll, newsAll, mediaRange(), clusters, wwSignals), media);
-  renderAgreement(signalAgreement(clusters, wwSignals, media, news));
+  state.agreement = signalAgreement(clusters, wwSignals, media, news);
+  renderAgreement(state.agreement);
   renderBadges({ clusters, wwSignals, media, news, lineageShift });
   renderGlance({ week, prev, clusters, wwSignals, media, news });
+  renderGuidance();
 }
 
 function kpi(label, num, sub) {
@@ -2883,10 +2923,297 @@ async function downloadResearch(what) {
 }
 
 /* =====================================================================
+   6c. GUIDANCE
+   Who is looking (a user type plus a campus and, for residents, a hall)
+   decides which signals matter and what advice they get. The advice is NOT
+   written live by an AI. It is a playbook (PLAYBOOK below) that people wrote
+   from public health sources and can audit line by line. The code only
+   matches the playbook to the current signals:
+     1. work out how each signal relates to the user ("here", "campus", "elsewhere")
+     2. rate it "watch" or "alert" from the same signals the dashboard uses
+     3. pick the playbook entries that fit syndrome + role + relation + level
+   ===================================================================== */
+
+const USER_TYPES = [
+  { id: "resident", name: "Resident",                      blurb: "I live in a residence hall",                  needsHall: true },
+  { id: "student",  name: "Student, not living in a hall", blurb: "I attend classes but live off campus or at home" },
+  { id: "faculty",  name: "Faculty or staff",              blurb: "I teach or work on campus" },
+  { id: "ra",       name: "Resident assistant",            blurb: "I support residents in a hall (residence life)", needsHall: true },
+  { id: "health",   name: "Health or public health staff", blurb: "I respond to illness on campus" },
+];
+
+// Edit this so advice points to your real office. Leave phone and url blank if unknown.
+const HEALTH_CONTACT = { name: "your campus health services", phone: "", url: "" };
+
+const GD_SOURCES = {
+  cdcNoro:    { label: "CDC: How to prevent norovirus", url: "https://www.cdc.gov/norovirus/prevention/" },
+  mcNoro:     { label: "Maricopa County: Norovirus", url: "https://www.maricopa.gov/6593/Norovirus" },
+  cdcNoroHcp: { label: "CDC: Norovirus outbreak guidelines", url: "https://www.cdc.gov/infection-control/hcp/norovirus-guidelines/summary-recommendations.html" },
+  cdcResp:    { label: "CDC: Preventing spread of respiratory viruses when you're sick", url: "https://www.cdc.gov/respiratory-viruses/prevention/precautions-when-sick.html" },
+  cdcMening:  { label: "CDC: Meningococcal disease", url: "https://www.cdc.gov/meningococcal/about" },
+  mnCollege:  { label: "Minnesota Dept. of Health: Meningococcal disease, what college students need to know", url: "https://www.health.mn.gov/diseases/meningococcal/collegefact.html" },
+  flMen:      { label: "Florida Dept. of Health: Meningococcal disease", url: "https://www.floridahealth.gov/diseases-and-conditions/disease/meningococcal-disease/" },
+  cdcMeasles: { label: "CDC: Measles, what to do if you get sick or exposed", url: "https://www.cdc.gov/measles/if-sick-exposed/" },
+  cdcMeaslesHcp: { label: "CDC: Stay alert for measles cases", url: "https://www.cdc.gov/measles/hcp/clinical-overview/stay-alert-for-measles-cases.html" },
+  cdcMrsa:    { label: "CDC: MRSA in the community", url: "https://www.cdc.gov/mrsa/community/index.html" },
+  cdcHand:    { label: "CDC: Clean hands", url: "https://www.cdc.gov/clean-hands/about" },
+};
+
+const EVERYONE = "all", RELS_NEAR = ["here", "campus"], RELS_ALL = ["here", "campus", "elsewhere"];
+const TIER_RANK = { watch: 1, alert: 2 };
+const GD_KINDS = [["now", "Do now"], ["sick", "If you feel sick"], ["watch", "Watch for"], ["role", "For your role"]];
+
+// One entry = one piece of advice.
+//   syn: syndrome ids or "any"   roles: user type ids or "all"   rel: how close the signal is to the user
+//   tier: lowest level that shows it   kind: which heading it sits under
+//   src: keys of GD_SOURCES   review: true if the wording goes beyond its source and needs a health professional's check
+const PLAYBOOK = [
+  // ---------- Gastrointestinal (norovirus-type illness) ----------
+  { id: "gi-wash", syn: ["gi"], roles: EVERYONE, rel: RELS_NEAR, tier: "watch", kind: "now", src: ["cdcNoro", "mcNoro"],
+    text: "Wash your hands with soap and water, especially after the bathroom and before eating. Hand sanitizer does not work well against norovirus." },
+  { id: "gi-clean", syn: ["gi"], roles: ["resident", "ra"], rel: ["here"], tier: "watch", kind: "now", src: ["cdcNoro"],
+    text: "Clean up vomit or diarrhea right away. Disinfect toilets, faucets, doorknobs and other touched surfaces with a bleach-based cleaner or a product labeled for norovirus, and wash soiled laundry in hot water." },
+  { id: "gi-share", syn: ["gi"], roles: ["resident", "ra"], rel: ["here"], tier: "alert", kind: "now", src: ["cdcNoro"], review: true,
+    text: "Skip shared food and drinks in your hall for now, and avoid sharing utensils or cups." },
+  { id: "gi-sick", syn: ["gi"], roles: EVERYONE, rel: RELS_NEAR, tier: "watch", kind: "sick", src: ["cdcNoro", "mcNoro"],
+    text: "If you are vomiting or have diarrhea, stay home and away from others, and do not prepare food or care for others, until at least 48 hours after your symptoms stop. You can still pass it on for 2 weeks or more, so keep washing your hands." },
+  { id: "gi-fluids", syn: ["gi"], roles: EVERYONE, rel: RELS_NEAR, tier: "watch", kind: "sick", src: ["cdcNoro"], review: true,
+    text: "Sip fluids often. Get medical care if you cannot keep fluids down, feel dizzy when standing, pass very little urine, or see blood in your vomit or stool." },
+  { id: "gi-watch", syn: ["gi"], roles: EVERYONE, rel: ["here"], tier: "watch", kind: "watch", src: ["mcNoro"],
+    text: "Symptoms usually start 12 to 48 hours after exposure and last 1 to 3 days. If you may have been exposed, watch for symptoms over the next two days." },
+  { id: "gi-ra", syn: ["gi"], roles: ["ra"], rel: ["here"], tier: "watch", kind: "role", src: ["cdcNoro", "cdcNoroHcp"], review: true,
+    text: "Remind residents to wash with soap and water and to stay in their rooms, away from shared spaces and kitchens, while sick and for 48 hours after. Post handwashing reminders in bathrooms, ask custodial staff for extra disinfection of shared bathrooms, and tell residence life and {health} how many residents are affected." },
+  { id: "gi-fac", syn: ["gi"], roles: ["faculty"], rel: RELS_NEAR, tier: "watch", kind: "role", src: ["cdcNoro"], review: true,
+    text: "Allow students who are vomiting or have diarrhea to stay home without penalty. If you have these symptoms yourself, stay home until 48 hours after they stop." },
+  { id: "gi-health", syn: ["gi"], roles: ["health"], rel: RELS_ALL, tier: "watch", kind: "role", src: ["cdcNoroHcp", "mcNoro"], review: true,
+    text: "Treat this as a possible norovirus outbreak: confirm with testing where possible, interview cases for a shared meal, dining hall or event, check for shared bathrooms, and ask your local health department (Maricopa County for Tempe) whether and how to report it." },
+
+  // ---------- Influenza-like and other respiratory ----------
+  { id: "resp-vax", syn: ["ili", "resp"], roles: EVERYONE, rel: RELS_NEAR, tier: "watch", kind: "now", src: ["cdcResp"],
+    text: "Stay up to date on vaccines for flu and COVID-19, and RSV if you are eligible. Vaccines protect against serious illness." },
+  { id: "resp-prevent", syn: ["ili", "resp"], roles: EVERYONE, rel: RELS_NEAR, tier: "watch", kind: "now", src: ["cdcResp"],
+    text: "Wash your hands often, open windows or move outdoors when you can, and consider a well-fitting mask in crowded indoor spaces, especially around people at higher risk of severe illness." },
+  { id: "resp-sick", syn: ["ili", "resp"], roles: EVERYONE, rel: RELS_NEAR, tier: "watch", kind: "sick", src: ["cdcResp"],
+    text: "With a fever, cough, chills or body aches, stay home and away from others and test for COVID-19 and flu. You can go back to normal activities when, for at least 24 hours, your symptoms are improving overall and you have had no fever without fever-reducing medicine. Take extra precautions for the next 5 days." },
+  { id: "resp-treat", syn: ["ili", "resp"], roles: EVERYONE, rel: RELS_NEAR, tier: "watch", kind: "sick", src: ["cdcResp"],
+    text: "If you test positive, ask a health care provider about antiviral treatment, especially if you are at higher risk of severe illness." },
+  { id: "resp-ra", syn: ["ili", "resp"], roles: ["ra"], rel: ["here"], tier: "watch", kind: "role", src: ["cdcResp"], review: true,
+    text: "Encourage sick residents to stay in their rooms and wear a mask if they must be around others. Share where to get tested and vaccinated, and tell residence life and {health} if several residents are sick." },
+  { id: "resp-fac", syn: ["ili", "resp"], roles: ["faculty"], rel: RELS_NEAR, tier: "watch", kind: "role", src: ["cdcResp"], review: true,
+    text: "Make it easy for sick students to stay home, with flexible attendance and make-up work. If you are sick yourself, stay home until you have been fever-free for 24 hours and are improving." },
+  { id: "resp-health", syn: ["ili", "resp"], roles: ["health"], rel: RELS_ALL, tier: "watch", kind: "role", src: ["cdcResp"], review: true,
+    text: "Check the Wastewater and Genomics tabs to see which virus is rising (influenza A or SARS-CoV-2) and whether a new lineage is spreading. Aim testing and vaccine reminders at the affected places." },
+
+  // ---------- Meningitis-like (fever with stiff neck, severe headache, confusion) ----------
+  { id: "neuro-signs", syn: ["neuro"], roles: EVERYONE, rel: RELS_ALL, tier: "watch", kind: "now", src: ["cdcMening", "mnCollege"],
+    text: "Know the warning signs: sudden high fever with a severe headache and a stiff neck, confusion, sensitivity to light, or a rash. If you or a friend has them, get emergency care right away. Meningococcal disease can become serious within hours." },
+  { id: "neuro-share", syn: ["neuro"], roles: EVERYONE, rel: RELS_NEAR, tier: "watch", kind: "now", src: ["mnCollege"],
+    text: "Do not share drinks, utensils, cups, lip products, vapes or cigarettes, and wash your hands often." },
+  { id: "neuro-vax", syn: ["neuro"], roles: EVERYONE, rel: RELS_NEAR, tier: "watch", kind: "now", src: ["mnCollege"],
+    text: "Check that your meningococcal vaccine (MenACWY) is up to date. It is recommended for first-year students living in residence halls. Ask {health} or your provider whether MenB makes sense for you." },
+  { id: "neuro-sick", syn: ["neuro"], roles: EVERYONE, rel: RELS_NEAR, tier: "watch", kind: "sick", src: ["cdcMening", "mnCollege"], review: true,
+    text: "If you have these symptoms, go to an emergency room or urgent care now. Do not wait to see if they pass. Say you are worried about meningitis and tell them if you live in a residence hall." },
+  { id: "neuro-exposed", syn: ["neuro"], roles: EVERYONE, rel: RELS_NEAR, tier: "watch", kind: "watch", src: ["flMen"],
+    text: "If you have had close contact with someone diagnosed (a shared room, kissing, shared drinks), contact {health} or a health care provider immediately. Public health may advise preventive treatment." },
+  { id: "neuro-ra", syn: ["neuro"], roles: ["ra"], rel: ["here"], tier: "watch", kind: "role", src: ["cdcMening"], review: true,
+    text: "Tell residence life and {health} immediately about any resident with fever, severe headache, stiff neck or confusion. Do not wait for a diagnosis, and do not share the resident's name beyond those who need it." },
+  { id: "neuro-fac", syn: ["neuro"], roles: ["faculty"], rel: RELS_NEAR, tier: "watch", kind: "role", src: ["cdcMening"], review: true,
+    text: "If a student has fever with a severe headache, stiff neck or confusion, call emergency services. Do not wait for class to end." },
+  { id: "neuro-health", syn: ["neuro"], roles: ["health"], rel: RELS_ALL, tier: "watch", kind: "role", src: ["cdcMening", "flMen"], review: true,
+    text: "A single suspected case is time-critical. Notify your local health department immediately, identify close contacts, and do not wait for confirmation before acting." },
+
+  // ---------- Rash and skin ----------
+  { id: "skin-share", syn: ["skin"], roles: EVERYONE, rel: RELS_NEAR, tier: "watch", kind: "now", src: ["cdcMrsa"],
+    text: "Do not share towels, washcloths, razors or clothing, and wash laundry before others use it. Wash your hands often." },
+  { id: "skin-sore", syn: ["skin"], roles: EVERYONE, rel: RELS_NEAR, tier: "watch", kind: "sick", src: ["cdcMrsa"],
+    text: "Cover any red, swollen or draining skin sore with a clean, dry bandage and see a health care provider, especially if you also have a fever." },
+  { id: "skin-fever", syn: ["skin"], roles: EVERYONE, rel: RELS_NEAR, tier: "watch", kind: "sick", src: ["cdcMeasles"],
+    text: "If you have a rash with a fever, call {health} or your provider before you go in, so they can protect other people from exposure (measles is one reason). Stay home until you have been seen." },
+  { id: "skin-mmr", syn: ["skin"], roles: EVERYONE, rel: RELS_NEAR, tier: "watch", kind: "now", src: ["cdcMeasles"], review: true,
+    text: "Check that your MMR (measles) vaccination is up to date. Ask {health} if you are not sure." },
+  { id: "skin-ra", syn: ["skin"], roles: ["ra"], rel: ["here"], tier: "watch", kind: "role", src: ["cdcMrsa"], review: true,
+    text: "If a resident has a spreading rash or sores, ask them not to share bedding or towels and to see {health}. Tell residence life if several residents are affected." },
+  { id: "skin-fac", syn: ["skin"], roles: ["faculty"], rel: RELS_NEAR, tier: "watch", kind: "role", src: ["cdcMeasles"], review: true,
+    text: "If a student tells you about a rash with fever, suggest they call {health} before coming in." },
+  { id: "skin-health", syn: ["skin"], roles: ["health"], rel: RELS_ALL, tier: "watch", kind: "role", src: ["cdcMeaslesHcp", "cdcMrsa"], review: true,
+    text: "Rashes can be skin infections, scabies or measles. For anyone with fever plus rash, ask about vaccination and exposures, have them call ahead before visiting, and notify public health immediately if measles is suspected." },
+
+  // ---------- Other or unclear illness ----------
+  { id: "other-general", syn: ["other"], roles: EVERYONE, rel: RELS_NEAR, tier: "watch", kind: "now", src: ["cdcHand", "cdcResp"], review: true,
+    text: "Illness reports are up here, but the symptoms are too varied to point to one cause. Wash your hands, stay home when you are sick, and contact {health} if symptoms last more than a few days or get worse." },
+
+  // ---------- Any syndrome ----------
+  { id: "any-resident", syn: "any", roles: ["resident"], rel: ["here"], tier: "alert", kind: "role", src: [], review: true,
+    text: "A cluster has been detected in your hall. Report your own symptoms in the Report tab so health staff see the full picture, and let hallmates know to stay home when sick." },
+  { id: "any-ra", syn: "any", roles: ["ra"], rel: ["here"], tier: "alert", kind: "role", src: [], review: true,
+    text: "Keep a short, factual note of what you have seen and when, and share it with residence life and {health}. Avoid naming sick residents to others." },
+  { id: "any-health", syn: "any", roles: ["health"], rel: RELS_ALL, tier: "watch", kind: "role", src: [], review: true,
+    text: "Confirm with clinical information before acting on any single signal. Signals are strongest when symptom reports, wastewater, and posts or news all point to the same place and illness." },
+];
+
+// Always shown: general advice that does not depend on any signal.
+const PLAYBOOK_ALWAYS = [
+  { id: "a-urgent", urgent: true, src: ["cdcMening", "cdcNoro"], review: true,
+    text: "Get emergency care now (call 911 or go to the nearest emergency room) for trouble breathing, a stiff neck with fever, confusion, a severe headache, blood in vomit or stool, or dehydration you cannot fix: you cannot keep fluids down, you are dizzy when standing, or you are passing very little urine." },
+  { id: "a-hands", src: ["cdcHand"], text: "Wash your hands with soap and water for about 20 seconds, especially after using the bathroom and before eating." },
+  { id: "a-home", src: ["cdcResp", "cdcNoro"], text: "If you are sick, stay home and away from others. The sections above say how long, because it depends on the illness." },
+  { id: "a-vax", src: ["cdcResp", "mnCollege"], text: "Stay up to date on vaccines: flu and COVID-19 each season, RSV if you are eligible, and meningococcal (MenACWY) for first-year students living in residence halls." },
+  { id: "a-care", src: [], text: "Not sure what you have? Contact {health}. This page is not a diagnosis." },
+];
+
+const gd = { role: "", campus: "", residence: "" };
+
+function gdFill(text) {
+  const c = HEALTH_CONTACT;
+  return text.replace(/\{health\}/g, c.name + (c.phone ? " (" + c.phone + ")" : ""));
+}
+function gdSources(keys) {
+  if (!keys || !keys.length) return `<span class="gd-src">Source: Campus Sentinel method</span>`;
+  return `<span class="gd-src">Source: ${keys.map(k => `<a href="${GD_SOURCES[k].url}" target="_blank" rel="noopener noreferrer">${esc(GD_SOURCES[k].label)}</a>`).join("; ")}</span>`;
+}
+const gdHalls = campus => RESIDENCES.filter(g => g.campus === campus).flatMap(g => g.items);
+const gdNeedsHall = () => { const u = USER_TYPES.find(x => x.id === gd.role); return !!(u && u.needsHall && gdHalls(gd.campus).length); };
+
+function loadProfile() {
+  try {
+    const p = JSON.parse(localStorage.getItem("sentinel-profile") || "null");
+    if (!p) return;
+    if (USER_TYPES.some(u => u.id === p.role)) gd.role = p.role;
+    if (CAMPUSES.some(c => c.id === p.campus)) gd.campus = p.campus;
+    if (gd.campus && gdHalls(gd.campus).some(h => h[0] === p.residence)) gd.residence = p.residence;
+  } catch (e) { /* storage unavailable: start blank */ }
+}
+function saveProfile() { try { localStorage.setItem("sentinel-profile", JSON.stringify(gd)); } catch (e) {} }
+
+function buildGuidanceForm() {
+  loadProfile();
+  $("gdRoles").innerHTML = USER_TYPES.map(u =>
+    `<label class="gd-role"><input type="radio" name="gdRole" value="${u.id}"><span><b>${esc(u.name)}</b><small>${esc(u.blurb)}</small></span></label>`).join("");
+  $("gdCampus").innerHTML = `<option value="">Choose your campus</option>` + CAMPUSES.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+  syncGuidanceForm();
+  $("gdRoles").addEventListener("change", e => { gd.role = e.target.value; syncGuidanceForm(); saveProfile(); renderGuidance(); });
+  $("gdCampus").addEventListener("change", e => { gd.campus = e.target.value; gd.residence = ""; syncGuidanceForm(); saveProfile(); renderGuidance(); });
+  $("gdRes").addEventListener("change", e => { gd.residence = e.target.value; saveProfile(); renderGuidance(); });
+  $("screen-dashboard").addEventListener("click", e => {
+    const b = e.target.closest("[data-gd-go]");
+    if (b) showScreen(b.dataset.gdGo);
+  });
+}
+
+function syncGuidanceForm() {
+  document.querySelectorAll("[name=gdRole]").forEach(r => { r.checked = r.value === gd.role; });
+  $("gdCampus").value = gd.campus;
+  const show = gdNeedsHall();
+  $("gdResWrap").hidden = !show;
+  if (show) {
+    $("gdRes").innerHTML = `<option value="">Not sure, or not listed</option>` + gdHalls(gd.campus).map(([id, name]) => `<option value="${id}">${esc(name)}</option>`).join("");
+    $("gdRes").value = gd.residence;
+  } else gd.residence = "";
+}
+
+// How does a signal's place relate to this user?
+function gdRelation(place) {
+  if (gd.campus === "online") return "elsewhere";
+  const same = placeCampus(place) === gd.campus;
+  if (gd.role === "health") return same ? "here" : "elsewhere";
+  if (gd.residence && place === gd.residence) return "here";
+  return same ? "campus" : "elsewhere";
+}
+const gdTier = row => ((row.cl && row.cl.level === "alert") || (row.ww && row.ww.level === "alert") || row.sources >= 3) ? "alert" : "watch";
+
+function gdEvidence(row) {
+  const bits = [];
+  if (row.cl) bits.push(`${row.cl.count} symptom report${row.cl.count === 1 ? "" : "s"} this week${row.cl.rising ? ", rising" : ""}`);
+  if (row.ww) bits.push(`${WW_TARGET[row.ww.target].name} in wastewater, ${row.ww.ratioText}`);
+  if (row.posts) bits.push(`${row.posts} social post${row.posts === 1 ? "" : "s"}`);
+  if (row.stories) bits.push(`${row.stories} news ${row.stories === 1 ? "story" : "stories"}`);
+  return bits;
+}
+
+function gdPickActions(syndrome, relation, tier) {
+  return PLAYBOOK.filter(e => (e.syn === "any" || e.syn.includes(syndrome)) &&
+    (e.roles === EVERYONE || e.roles.includes(gd.role)) && e.rel.includes(relation) && TIER_RANK[tier] >= TIER_RANK[e.tier]);
+}
+
+function gdCard(item) {
+  const { row, tier, relation } = item;
+  const syn = syndromeById[row.syndrome];
+  const place = mediaPlaceName(row.place);
+  const relText = { here: gd.role === "health" ? "on your campus" : "in your hall", campus: "on your campus", elsewhere: "other campus" }[relation];
+  const actions = gdPickActions(row.syndrome, relation, tier);
+  const groups = GD_KINDS.map(([kind, title]) => {
+    const list = actions.filter(a => a.kind === kind);
+    return list.length ? `<div class="gd-group"><h4>${title}</h4><ul class="gd-list">${list.map(a =>
+      `<li>${esc(gdFill(a.text))}${a.review ? ` <span class="pill watch-p" title="Draft: needs review by a health professional">draft</span>` : ""}${gdSources(a.src)}</li>`).join("")}</ul></div>` : "";
+  }).join("");
+  const c = row.cl;
+  return `<article class="alert level-${tier}">
+    <div class="alert-top">
+      <h3>${esc(place)} · <span class="syn"><i class="sw" style="background:${syn.color}"></i>${syn.name}</span></h3>
+      <span class="toolbar" style="gap:6px"><span class="pill ${tier === "alert" ? "alert-p" : "watch-p"}">${tier}</span><span class="pill ok-p">${relText}</span></span>
+    </div>
+    <div class="meta">${gdEvidence(row).map(b => `<span>${esc(b)}</span>`).join("")}</div>
+    ${gd.role === "health" && c ? `<p>Likely pathogen type: <b>${categoryName[c.category] || "Undetermined"}</b> <span class="muted">(${c.categoryShare}% of reports)</span>${c.sharedMeal ? ` · ${c.sharedMeal} reported a shared meal` : ""}</p><div class="lookfor"><b>Look for:</b> ${c.lookFor}</div>` : ""}
+    ${groups || `<p class="muted">No specific steps for this signal yet. Follow the general advice below.</p>`}
+  </article>`;
+}
+
+function renderGuidance() {
+  const out = $("gdOut");
+  if (!out) return;
+  const user = USER_TYPES.find(u => u.id === gd.role);
+  const demoNote = state.showDemo ? `<span class="pill watch-p">includes example data</span>` : "";
+  const always = `
+    <div class="panel">
+      <div class="panel-head"><h3>Always</h3><span class="eyebrow">Applies to everyone</span></div>
+      ${PLAYBOOK_ALWAYS.filter(a => a.urgent).map(a => `<div class="gd-urgent"><b>Get emergency care for these.</b> ${esc(gdFill(a.text))}${gdSources(a.src)}</div>`).join("")}
+      <ul class="gd-list">${PLAYBOOK_ALWAYS.filter(a => !a.urgent).map(a => `<li>${esc(gdFill(a.text))}${gdSources(a.src)}</li>`).join("")}</ul>
+      <div class="rx-row"><button type="button" class="btn small" data-gd-go="report">Report my symptoms</button>
+        ${HEALTH_CONTACT.url ? `<a class="btn ghost small" href="${esc(HEALTH_CONTACT.url)}" target="_blank" rel="noopener noreferrer">Contact ${esc(HEALTH_CONTACT.name)}</a>` : ""}</div>
+    </div>`;
+  const audit = `
+    <details class="panel">
+      <summary><b>How this advice is chosen</b> <span class="muted">(playbook, for review)</span></summary>
+      <p class="muted">The app does not write advice with AI. It matches the current signals to the entries below, which people wrote from public health sources. Entries marked <b>draft</b> use wording that goes beyond the cited source and need review by campus health staff before real use. Dashboard signals decide the level: <b>alert</b> when a residence cluster or wastewater signal is at alert level, or three or more sources agree; otherwise <b>watch</b>.</p>
+      <div class="table-box"><table class="gd-audit"><thead><tr><th>ID</th><th>Who</th><th>When</th><th>Advice</th><th>Source</th><th>Status</th></tr></thead><tbody>
+        ${PLAYBOOK.map(e => `<tr><td class="mono">${e.id}</td><td>${e.roles === EVERYONE ? "Everyone" : e.roles.map(r => USER_TYPES.find(u => u.id === r).name).join(", ")}</td>
+          <td>${e.syn === "any" ? "Any illness" : e.syn.map(s => syndromeById[s].name).join(" / ")} · ${e.rel.length === 3 ? "anywhere" : e.rel.join(" or ")} · ${e.tier}+</td>
+          <td>${esc(gdFill(e.text))}</td><td>${e.src.length ? e.src.map(k => esc(GD_SOURCES[k].label)).join("; ") : "Campus Sentinel method"}</td><td>${e.review ? "draft" : "sourced"}</td></tr>`).join("")}
+      </tbody></table></div>
+    </details>`;
+
+  if (!user || !gd.campus) {
+    out.innerHTML = `<div class="quiet" style="background:var(--surface-2)"><b>Choose who you are and your campus</b> to see advice for your situation. The general advice below applies to everyone.</div>${always}${audit}`;
+    return;
+  }
+
+  const rows = (state.agreement || []).filter(r => r.cl || r.ww || r.stories > 0 || r.posts >= 3)
+    .map(row => ({ row, tier: gdTier(row), relation: gdRelation(row.place) }));
+  const order = (a, b) => (b.tier === "alert") - (a.tier === "alert") || (b.relation === "here") - (a.relation === "here") ||
+    b.row.sources - a.row.sources || b.row.strength - a.row.strength;
+  const primary = rows.filter(r => gd.role === "health" || r.relation !== "elsewhere").sort(order);
+  const other = gd.role === "health" ? [] : rows.filter(r => r.relation === "elsewhere").sort(order);
+
+  const where = gd.residence ? residenceName[gd.residence] : (gd.campus === "online" ? "online" : campusName[gd.campus] + " campus");
+  const top = primary[0];
+  const banner = !primary.length
+    ? `<div class="quiet"><b>All quiet${gd.campus === "online" ? "" : " near " + esc(where)}.</b> No illness signals match your location right now. ${demoNote}</div>`
+    : `<div class="${top.tier === "alert" ? "gd-urgent" : "rx-note"}"><b>${top.tier === "alert" ? "Alert" : "Watch"}: ${primary.length} signal${primary.length === 1 ? "" : "s"} for ${esc(user.name.toLowerCase())}${gd.campus === "online" ? "" : " at " + esc(where)}.</b> Steps are below, with the evidence behind each. ${demoNote}</div>`;
+  const onlineNote = gd.campus === "online" ? `<p class="rx-note">You chose Online only, so on-campus signals do not affect you directly. The general advice below still applies.</p>` : "";
+  const hallHint = (user.needsHall && gdHalls(gd.campus).length && !gd.residence) ? `<p class="rx-note">Pick your residence hall above to see alerts for your building.</p>` : "";
+  const awareness = other.length ? `
+    <details class="panel"><summary><b>Elsewhere on other campuses</b> <span class="muted">(${other.length}, awareness only)</span></summary>
+      <ul class="gd-list">${other.map(({ row, tier }) => `<li><span class="pill ${tier === "alert" ? "alert-p" : "watch-p"}">${tier}</span> ${esc(mediaPlaceName(row.place))} · ${syndromeById[row.syndrome].name}: ${esc(gdEvidence(row).join("; "))}</li>`).join("")}</ul>
+      <p class="hint">No action is needed beyond the usual precautions unless you travel there.</p></details>` : "";
+
+  out.innerHTML = banner + onlineNote + hallHint + primary.map(gdCard).join("") + awareness + always + audit;
+}
+
+/* =====================================================================
    7. STARTUP — tabs, then form, then data
    ===================================================================== */
 
-const SUBS = ["overview", "symptoms", "wastewater", "genomics", "social", "research", "demo"];
+const SUBS = ["overview", "guidance", "symptoms", "wastewater", "genomics", "social", "research", "demo"];
 
 // Switch dashboard sub-tab; also remembered, and reachable by link (e.g. …/#wastewater).
 function showSub(name) {
@@ -2928,6 +3255,7 @@ $("mmwr").textContent = `MMWR week ${wk.week}, ${wk.year}`;
 
 buildForm();
 buildResearchForm();
+buildGuidanceForm();
 renderRules();
 renderQR();
 renderDashboard();

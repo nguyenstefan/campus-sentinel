@@ -10,7 +10,7 @@ This project and associated documentation was generated with Anthropic’s Claud
 
 | File | What it does |
 |---|---|
-| `index.html` | The whole app: survey, dashboard (including the Research export tab), method page, and all the logic |
+| `index.html` | The whole app: survey, dashboard (including the Research export and Guidance tabs), method page, and all the logic |
 | `firebase-config.js` | Your Firebase project settings (you fill this in) |
 | `firestore.rules` | Database security rules (paste into the Firebase console) |
 | `seed.html` | Loads 38 example reports for demos |
@@ -237,6 +237,30 @@ It scores the health filter (right `health_topic`), the illness signal (precisio
 2. Label each one by hand (`is_illness`, `symptoms`, `place`) **before** running the extractor on it.
 3. Run `python evaluate.py yourfile.csv --openai` and `python evaluate.py yourfile.csv`, and compare.
 
+## Guidance tab (advice for each type of user)
+
+The dashboard's **Guidance** tab answers "what should I do?" for the person looking at it.
+
+1. **Pick who you are:** resident, student not living in a hall, faculty or staff, resident assistant, or health or public health staff.
+2. **Pick your campus** (and, for residents and RAs, your hall). The choice is remembered on that device only.
+3. The tab matches the live signals (symptom clusters, wastewater, social posts, news) to your location and shows a card for each one, with the evidence and the steps for your role.
+
+How it works:
+
+- **Relation to you:** a signal is *in your hall*, *on your campus*, or on *another campus*. Health staff see every signal, with their own steps. Everyone else sees nearby signals first, and other campuses collapse into an awareness list.
+- **Level:** *alert* when a residence cluster or a wastewater signal is at alert level, or three or more sources agree. Otherwise *watch*.
+- **Advice comes from a playbook, not live AI.** `PLAYBOOK` in `index.html` (section 6c) holds the entries. Each has a syndrome, the user types it applies to, how near the signal must be, the lowest level that shows it, and the public health sources it comes from (CDC, the Maricopa County health department, state health departments). The code only picks the entries that fit. Entries marked **draft** use wording beyond their source and should be reviewed by campus health staff before real use.
+- **Audit view:** the "How this advice is chosen" box on the tab lists every entry with its audience, trigger, wording and source, so the team can review it line by line.
+- **Always shown:** the emergency warning signs, handwashing, staying home when sick, vaccines, and a Report symptoms button.
+
+To customize it:
+
+- Edit `HEALTH_CONTACT` (section 6c) so the advice names your real health office. Add a `phone` and `url` and a contact button appears.
+- Add or change advice by editing `PLAYBOOK`. Add the source to `GD_SOURCES`.
+- Add a user type by adding it to `USER_TYPES`, then give the playbook entries that apply to it.
+
+This is general public health guidance, not medical advice or a diagnosis.
+
 ## Research data export
 
 The dashboard's **Research** tab lets someone studying specific illnesses and places pull everything the system holds on them.
@@ -283,7 +307,8 @@ Everything below runs from your live site. The example data uses dates relative 
 2. **Load the example reports.** Open `…/seed.html` and click **Add 38 example reports**. It adds a stomach-illness cluster at Hassayampa (9 reports), a flu-like cluster at Gordon Commons in Downtown Phoenix (7), a few more stomach illnesses elsewhere on the Tempe campus, and scattered background illness.
 3. **Load the example wastewater data.** Open `…/wastewater-import.html`, **Sign in with Google** (the account must be listed in `firestore.rules`, see "One-time setup: who can upload lab data"), then click **Add example wastewater data** and **Add example lineage data**. The surges are planted to line up with the reports: norovirus rising in Hassayampa's wastewater, influenza A rising in Downtown's, and Salmonella rising at West Valley with no reports at all (an early warning).
 4. **Open the Dashboard** and make sure **Include example data** is checked. You should see about 5 potential clusters, 2 at alert level, the wastewater map and table, the lead-time panel (did wastewater see it first?) and the SARS-CoV-2 genomics panel.
-5. **Show the research export.** Open the **Research** tab, tick **Include example (demo) data**, pick Gastrointestinal and the Tempe residences, click **Pull data**, and download the ZIP.
+5. **Show the Guidance tab.** Open **Guidance**, choose **Resident**, **Tempe**, and **Hassayampa Academic Village** to see the alert and the steps for that hall. Then switch to **Faculty or staff** at **Polytechnic** to show how the same data gives a different, quieter answer, and to **Health or public health staff** to see every signal.
+6. **Show the research export.** Open the **Research** tab, tick **Include example (demo) data**, pick Gastrointestinal and the Tempe residences, click **Pull data**, and download the ZIP.
 
 ### Demo B: audience takes part
 
@@ -344,7 +369,7 @@ This part is optional. It needs a laptop that stays on during the demo.
 3. **Cluster detection**: counts by residence and campus over a 7-day window
 4. **Data storage**: Firebase `add()` to save and `onSnapshot()` for live updates
 5. **Survey form**
-6. **Dashboard rendering**, including a hand-drawn SVG epidemic curve; section 6b is the research export (filtering, CSV and ZIP files)
+6. **Dashboard rendering**, including a hand-drawn SVG epidemic curve; section 6b is the research export (filtering, CSV and ZIP files), and 6c is the Guidance playbook and the code that matches it to signals
 7. **Startup**
 
 Only section 4 talks to Firebase (including `fetchResearchData()` for the research export). Switching to another database means rewriting just that section.
